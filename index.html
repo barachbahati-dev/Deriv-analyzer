@@ -1,0 +1,73 @@
+HTML
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deriv Analyzer</title>
+<style>
+body{background:#101827;color:white;font-family:Arial;padding:20px}
+.box{background:#202c40;padding:18px;border-radius:12px;margin:12px 0}
+button{background:#1687ff;color:white;border:0;padding:15px;border-radius:8px;width:100%}
+</style>
+</head>
+<body>
+<h2>Deriv Live Analyzer</h2>
+<div class="box">
+Market: Volatility 100 Index
+<p id="status">Disconnected</p>
+</div>
+<button onclick="connect()">Connect live feed</button>
+<div class="box">
+<h3>Live price</h3>
+<h1 id="price">--</h1>
+Last digit: <span id="digit">--</span>
+</div>
+<div class="box">
+<h3>Matches statistics</h3>
+<p id="count">Waiting for ticks</p>
+<div id="stats"></div>
+</div>
+<script>
+let ws;
+let ticks=[];
+function connect(){
+if(ws) ws.close();
+ticks=[];
+ws=new WebSocket(
+"wss://ws.derivws.com/websockets/v3?app_id=1089"
+);
+ws.onopen=()=>{
+document.getElementById("status").textContent="Connected";
+ws.send(JSON.stringify({ticks:"R_100",subscribe:1}));
+};
+ws.onmessage=e=>{
+const d=JSON.parse(e.data);
+if(d.error){
+document.getElementById("status").textContent=d.error.message;
+return;
+}
+if(!d.tick)return;
+let p=Number(d.tick.quote).toFixed(d.tick.pip_size??2);
+let n=Number(p.slice(-1));
+ticks.push(n);
+if(ticks.length>100)ticks.shift();
+document.getElementById("price").textContent=p;
+document.getElementById("digit").textContent=n;
+document.getElementById("count").textContent=
+ticks.length+" / 100 ticks";
+let counts=Array(10).fill(0);
+ticks.forEach(x=>counts[x]++);
+document.getElementById("stats").innerHTML=
+counts.map((c,i)=>"Digit "+i+": "+
+(c/ticks.length*100).toFixed(1)+"%<br>").join("");
+};
+ws.onerror=()=>{
+document.getElementById("status").textContent="Connection error";
+};
+ws.onclose=()=>{
+document.getElementById("status").textContent="Disconnected";
+};
+}
+</script>
+</body>
+</html>
